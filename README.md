@@ -47,7 +47,7 @@ YouTube URL → Transcript → Chunks → Embeddings → FAISS
 ### 1. Clone the repo
 
 ```bash
-git clone https://github.com/YOUR-USERNAME/youtube-chatbot.git
+[git clone https://github.com/nileshdas2806-max/youtube-chatbot.git]
 cd youtube-chatbot
 ```
 
