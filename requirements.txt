@@ -1,0 +1,7 @@
+youtube-transcript-api>=1.0
+langchain-community
+langchain-google-genai
+langchain-text-splitters
+faiss-cpu
+python-dotenv
+streamlit
