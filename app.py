@@ -1,5 +1,6 @@
 import os
 import re
+import time
 from operator import itemgetter
 from urllib.parse import urlparse, parse_qs
 
@@ -45,23 +46,32 @@ def extract_video_id(url: str):
         return video_id
     return None
 
+def embed_in_batches(chunks, embeddings, batch_size=80, pause=62):
+    store = None
+    for i in range(0, len(chunks), batch_size):
+        batch = chunks[i:i + batch_size]
+        if store is None:
+            store = FAISS.from_documents(batch, embeddings)
+        else:
+            store.add_documents(batch)
+        if i + batch_size < len(chunks):
+            time.sleep(pause)   # let the per-minute quota reset
+    return store
 
 @st.cache_data(show_spinner=False)
 def list_languages(video_id: str):
     """Return [(language_code, language_name), ...] for the video's captions."""
     return [(t.language_code, t.language) for t in YouTubeTranscriptApi().list(video_id)]
 
-
 def fetch_transcript(video_id: str, language_code: str) -> str:
     fetched = YouTubeTranscriptApi().fetch(video_id, languages=[language_code])
     return " ".join(snippet.text for snippet in fetched)
-
 
 def build_chain(transcript: str):
     splitter = RecursiveCharacterTextSplitter(chunk_size=1000, chunk_overlap=200)
     chunks = splitter.create_documents([transcript])
     embeddings = GoogleGenerativeAIEmbeddings(model=EMBED_MODEL)
-    vector_store = FAISS.from_documents(chunks, embeddings)
+    vector_store = embed_in_batches(chunks, embeddings)    
     retriever = vector_store.as_retriever(search_type="similarity", search_kwargs={"k": 4})
 
     llm = ChatGoogleGenerativeAI(model=CHAT_MODEL, temperature=0.2)
@@ -94,7 +104,6 @@ def build_chain(transcript: str):
         }
     )
     return parallel_chain | prompt | llm | StrOutputParser()
-
 
 # ---------- UI ----------
 st.set_page_config(page_title="YouTube Chatbot", page_icon="🎬")
